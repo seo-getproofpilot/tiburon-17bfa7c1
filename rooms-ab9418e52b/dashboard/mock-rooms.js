@@ -13,14 +13,19 @@
     mk('placencia','Placencia Village',40,8,'Priya Shah','priya@example.com','new',5),
     mk('san-pedro','San Pedro',-4,2,'Noah Williams','noah@example.com','confirmed',140,'2:00pm'),
     mk('caye-caulker','Caye Caulker',-9,5,'Emma Davis','emma@example.com','confirmed',300)];
+  DB.push(mk('placencia','Placencia Village',0,3,'Grace Martin','grace@example.com','new',3)); DB[DB.length-1].date='2026-12-25';
   var CL={'san-pedro':{}}; CL['san-pedro'][ymd(9)]='Private event';
+  var OP={};
+  var HOL={"2026-12-25":"Christmas Day","2026-12-26":"Boxing Day","2027-01-01":"New Year's Day","2027-01-15":"George Price Day","2027-03-09":"National Heroes and Benefactors Day","2027-03-26":"Good Friday","2027-03-27":"Holy Saturday","2027-03-29":"Easter Monday","2027-05-01":"Labour Day","2027-08-01":"Emancipation Day","2027-09-10":"St. George's Caye Day","2027-09-21":"Independence Day","2027-10-12":"Indigenous Peoples' Resistance Day","2027-11-19":"Garifuna Settlement Day","2027-12-25":"Christmas Day","2027-12-26":"Boxing Day"};
+  var S=['10am','5pm'],w=function(o){return [o,'8pm']};
+  var HRS={'san-pedro':[S,w('9am'),w('9am'),w('9am'),w('9am'),w('9am'),w('9am')],'placencia':[S,w('9am'),w('9am'),w('9am'),w('9am'),w('9am'),w('9am')],'caye-caulker':[S,null,w('10am'),w('10am'),w('10am'),w('10am'),w('10am')],'san-ignacio':[S,w('10am'),w('10am'),w('10am'),w('10am'),w('10am'),w('10am')]};
   var J=function(o,s){return Promise.resolve(new Response(JSON.stringify(o),{status:s||200}))};
   var real=window.fetch;
   window.fetch=function(u,o){o=o||{};u=String(u);var b=o.body?JSON.parse(o.body):{};
     if(u.indexOf('/mock-api/rooms-login')===0) return J({ok:true,key:'k'});
-    if(u.indexOf('/mock-api/rooms-data')===0) return J({ok:true,today:ymd(0),now:Math.floor(Date.now()/1000),requests:DB,closed:CL});
+    if(u.indexOf('/mock-api/rooms-data')===0) return J({ok:true,today:ymd(0),now:Math.floor(Date.now()/1000),requests:DB,closed:CL,holidays:HOL,opened:OP,hours:HRS});
     if(u.indexOf('/mock-api/rooms-status')===0){var x=DB.filter(function(y){return y.id===b.id})[0];x.status=b.status;x.by=b.status==='new'?'':'just now';if(b.time!==undefined)x.time=b.time;return J({ok:true,request:x});}
-    if(u.indexOf('/mock-api/rooms-close')===0){CL[b.room]=CL[b.room]||{};if(b.closed)CL[b.room][b.date]=b.reason||'';else delete CL[b.room][b.date];return J({ok:true,closed:CL});}
+    if(u.indexOf('/mock-api/rooms-close')===0){CL[b.room]=CL[b.room]||{};OP[b.room]=OP[b.room]||{};if(HOL[b.date]){if(b.closed)delete OP[b.room][b.date];else{OP[b.room][b.date]=1;delete CL[b.room][b.date];}}else if(b.closed)CL[b.room][b.date]=b.reason||'';else delete CL[b.room][b.date];return J({ok:true,closed:CL,opened:OP});}
     return real(u,o);};
   setTimeout(function(){DB.push(mk('san-pedro','San Pedro',2,2,'Olivia Brown','olivia@example.com','new',0));},45000);
 })();

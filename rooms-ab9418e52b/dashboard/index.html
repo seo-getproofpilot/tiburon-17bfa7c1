@@ -63,6 +63,12 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 .closed{display:flex;gap:10px;align-items:center;padding:12px 14px;background:var(--bone);box-shadow:inset 0 0 0 1px var(--line);margin-bottom:6px;font-size:14.5px}
 .closed span{flex:1}
 .closed button{background:none;border:0;font:700 13px var(--f);text-decoration:underline;cursor:pointer;color:var(--ink)}
+.closed.hol{background:transparent}
+.closed small{color:var(--ink2);font-size:13px}
+.warn{margin:10px 0 0;padding:9px 11px;background:var(--red-bg);color:var(--red);font-size:13.5px;font-weight:600}
+.hrs{margin:0 0 14px;padding:12px 14px;background:var(--bone);box-shadow:inset 0 0 0 1px var(--line);font-size:14.5px}
+.hrs p{margin:0 0 4px}.hrs p:last-child{margin:0}
+h2.cap.sub{margin-top:22px}
 .box{background:var(--bone);box-shadow:inset 0 0 0 1px var(--line);padding:14px;margin-top:10px}
 .box label{display:block;font-size:13px;font-weight:600;color:var(--ink2);margin:0 0 5px}
 .box input,.box select,.box textarea{width:100%;min-height:48px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:#fff;padding:10px 12px;font:400 16px/1.45 var(--f);color:var(--ink);border-radius:0;margin-bottom:12px;-webkit-appearance:none}
@@ -92,6 +98,7 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 </style>
 </head>
 <body>
+<div style="background:#e8d3a6;color:#14191b;font:600 13px/1.35 -apple-system,sans-serif;padding:8px 14px;text-align:center">Preview with sample requests. Any password works. Nothing is saved or emailed.</div>
 <header>
   <div class="hd"><span class="mk" aria-hidden="true"></span><div><small class="cap">Tiburón tastings</small><h1 id="ttl">Tasting rooms</h1></div><button type="button" id="out" hidden>Sign out</button></div>
   <div class="flt" id="flt" role="group" aria-label="Show requests for" hidden></div>
@@ -104,11 +111,10 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
     <button type="button" data-tab="closed">Closed days</button>
   </nav>
 </header>
-<div style="background:#e8d3a6;color:#14191b;font:600 13px/1.35 -apple-system,sans-serif;padding:8px 14px;text-align:center">Preview with sample requests. Any password works. Nothing is saved or emailed.</div>
 <main id="app" aria-live="polite"></main>
 <div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="ph"><small class="cap" id="shE"></small><h3 id="shT"></h3></div><div class="box" id="shB"></div></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="mock-rooms.js?v=2"></script>
+<script src="mock-rooms.js?v=3"></script>
 <script>
 (function () {
   var CFG = {"api":"/mock-api/","rooms":{"san-pedro":{"name":"San Pedro","color":"#c8873d","addr":"Barrier Reef Drive, next to Belize Bank, San Pedro"},"placencia":{"name":"Placencia Village","color":"#2f8f8c","addr":"Placencia Road, Placencia Village"},"caye-caulker":{"name":"Caye Caulker","color":"#3d6f9e","addr":"Corner of Avenida Hicaceno and Chapoose Street, Caye Caulker"},"san-ignacio":{"name":"San Ignacio","color":"#5d8a4c","addr":"The Shark Shack, San Ignacio Welcome Center"}}};
@@ -184,6 +190,27 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
   var dayText = function (q) { if (!q.date) return q.dateText || 'Date not given'; var s = new Date(q.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }); return q.date === today() ? 'Today, ' + s : q.date === addDays(today(), 1) ? 'Tomorrow, ' + s : s; };
   var gs = function (n) { return n + (n === 1 ? ' guest' : ' guests'); };
   var ago = function (ts) { var m = Math.round((data.now - ts) / 60); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago'; };
+  var longDay = function (d) { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }); };
+  var DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  /* "Monday to Saturday, 9am to 8pm; Sunday, 10am to 5pm" from the room's hours */
+  function hoursText(s) {
+    var h = (data.hours || {})[s]; if (!h) return '';
+    var order = [1, 2, 3, 4, 5, 6, 0], parts = [], i = 0, key = function (d) { return h[d] ? h[d][0] + '-' + h[d][1] : ''; };
+    while (i < order.length) { var j = i; while (j + 1 < order.length && key(order[j + 1]) === key(order[i])) j++; var d = h[order[i]];
+      if (d) parts.push((i === j ? DN[order[i]] : DN[order[i]] + ' to ' + DN[order[j]]) + ', ' + d[0] + ' to ' + d[1]); i = j + 1; }
+    var shut = order.filter(function (d) { return !h[d]; }).map(function (d) { return DN[d] + 's'; });
+    return parts.join('; ') + (shut.length ? '. Closed ' + shut.join(', ') : '');
+  }
+  var opened = function (s, d) { return !!(((data.opened || {})[s] || {})[d]); };
+  /* why a room takes no tastings on a day, or '' when it is open */
+  function closedWhy(s, d) {
+    if (!d) return '';
+    var h = (data.hours || {})[s], wd = new Date(d + 'T12:00:00Z').getUTCDay();
+    if (h && !h[wd]) return roomName(s) + ' is closed on ' + DN[wd] + 's';
+    if (((data.closed || {})[s] || {})[d] !== undefined) return 'You closed ' + roomName(s) + ' that day' + (data.closed[s][d] ? ' (' + data.closed[s][d] + ')' : '');
+    if ((data.holidays || {})[d] && !opened(s, d)) return roomName(s) + ' is closed for ' + data.holidays[d] + ', a public holiday';
+    return '';
+  }
   var newOnes = function () { return data.requests.filter(function (q) { return q.status === 'new' && inView(q) && (!q.date || q.date >= today()); }); };
 
   function lists() {
@@ -212,6 +239,7 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
       '<p class="who">' + esc(q.name || 'No name given') + '</p><p class="meta">' + gs(q.guests) + ' · $' + q.guests * 30 + ' BZD at the room</p>' +
       '<p class="meta">' + (q.email ? '<a href="mailto:' + esc(q.email) + '">' + esc(q.email) + '</a>' : 'No email given') + (q.phone ? ' · <a href="tel:' + esc(q.phone.replace(/[^0-9+]/g, '')) + '">' + esc(q.phone) + '</a>' : '') + '</p>' +
       '<p class="meta">Requested ' + ago(q.received) + (q.by ? ' · ' + label + ' ' + esc(q.by) : '') + '</p>' +
+      (q.status !== 'declined' && q.date && q.date >= today() && closedWhy(q.room, q.date) ? '<p class="warn">Heads up: ' + esc(closedWhy(q.room, q.date)) + '.</p>' : '') +
       (q.date && q.date < today() ? '' : '<div class="acts">' + acts + '</div>') + '</article>';
   }
   function grouped(list) {
@@ -238,15 +266,23 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
     wire();
   }
   function closedTab() {
-    var rows = [];
-    Object.keys(data.closed || {}).forEach(function (s) { if (room !== 'all' && s !== room) return; Object.keys(data.closed[s] || {}).forEach(function (d) { if (d >= today()) rows.push({ s: s, d: d, why: data.closed[s][d] }); }); });
+    var rooms = room === 'all' ? Object.keys(R) : [room], rows = [];
+    rooms.forEach(function (s) { Object.keys((data.closed || {})[s] || {}).forEach(function (d) { if (d >= today() && !(data.holidays || {})[d]) rows.push({ s: s, d: d, why: data.closed[s][d] }); }); });
     rows.sort(function (a, b) { return a.d < b.d ? -1 : 1; });
-    var long = function (d) { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }); };
-    var html = '<p class="note">Close a day and the request form on the website won\'t let guests pick it for that room. Caye Caulker is already closed every Monday.</p>';
-    html += rows.length ? rows.map(function (r) { return '<div class="closed"><span><b>' + esc(long(r.d)) + '</b> · ' + esc(roomName(r.s)) + (r.why ? '<br>' + esc(r.why) : '') + '</span><button type="button" data-open="' + r.s + '|' + r.d + '">Reopen</button></div>'; }).join('') : '<p class="none">No closed days coming up.</p>';
+    var html = '<div class="hrs">' + rooms.map(function (s) { return '<p>' + (room === 'all' ? '<b>' + esc(roomName(s)) + ':</b> ' : '<b>Open:</b> ') + esc(hoursText(s)) + '</p>'; }).join('') + '</div>';
+    html += '<p class="note">The request form on the website only offers the days a room is open. Close a day here and guests can\'t pick it for that room.</p>';
+    html += '<h2 class="cap">Days you closed</h2>';
+    html += rows.length ? rows.map(function (r) { return '<div class="closed"><span><b>' + esc(longDay(r.d)) + '</b> · ' + esc(roomName(r.s)) + (r.why ? '<br>' + esc(r.why) : '') + '</span><button type="button" data-open="' + r.s + '|' + r.d + '">Reopen</button></div>'; }).join('') : '<p class="none">No extra closed days coming up.</p>';
     html += closing ? '<form class="box" id="cf"><label for="cr">Room</label><select id="cr">' + Object.keys(R).map(function (s) { return '<option value="' + s + '"' + (s === room ? ' selected' : '') + '>' + esc(R[s].name) + '</option>'; }).join('') + '</select>' +
-      '<label for="cd">Day</label><input type="date" id="cd" min="' + today() + '" value="' + today() + '" required><label for="cw">Reason (optional, for your team)</label><input id="cw" maxlength="80" placeholder="Holiday, weather, private event">' +
+      '<label for="cd">Day</label><input type="date" id="cd" min="' + today() + '" value="' + today() + '" required><label for="cw">Reason (optional, for your team)</label><input id="cw" maxlength="80" placeholder="Weather, private event, staff day off">' +
       '<div class="acts" style="margin-top:0"><button class="btn go" type="submit">Close this day</button><button class="btn" type="button" id="cx">Never mind</button></div></form>' : '<button type="button" class="btn more" id="cb">Close a day</button>';
+    var hol = Object.keys(data.holidays || {}).sort();
+    html += '<h2 class="cap sub">Belize public holidays</h2><p class="note">Every room is closed on these days unless you open it. ' + (room === 'all' ? 'Pick a room above to open it on a holiday.' : 'Tap Open anyway if ' + esc(roomName(room)) + ' will be open.') + '</p>';
+    html += hol.map(function (d) {
+      var nm = data.holidays[d], open = rooms.filter(function (s) { return opened(s, d); });
+      if (room === 'all') return '<div class="closed hol"><span><b>' + esc(nm) + '</b><br><small>' + esc(longDay(d)) + '<br>' + (open.length ? 'Closed, except ' + esc(open.map(roomName).join(', ')) + ' (open anyway)' : 'Every room closed') + '</small></span></div>';
+      return '<div class="closed hol"><span><b>' + esc(nm) + '</b><br><small>' + esc(longDay(d)) + (open.length ? '<br>Open anyway' : '') + '</small></span><button type="button" data-hol="' + room + '|' + d + '|' + (open.length ? 1 : 0) + '">' + (open.length ? 'Close again' : 'Open anyway') + '</button></div>';
+    }).join('');
     return html;
   }
   var first = function (q) { var w = String(q.name || '').trim().split(/\s+/); return !w[0] ? 'guest' : /^(the|mr|mrs|ms|miss|dr)\.?$/i.test(w[0]) || w.length < 2 ? q.name : w[0]; };
@@ -298,11 +334,16 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
       e.preventDefault(); var r = $('cr').value, d = $('cd').value;
       var has = data.requests.filter(function (q) { return q.room === r && q.date === d && q.status !== 'declined'; }).length;
       if (!confirm('Close ' + roomName(r) + ' on ' + d + '? The website stops taking requests for that day.' + (has ? '\n\n' + has + (has === 1 ? ' request is' : ' requests are') + ' already for that day. They stay on the list; answer each one.' : ''))) return;
-      api('rooms-close', { key: key, room: r, date: d, reason: $('cw').value, closed: 1 }).then(function (j) { if (!j.ok) throw j.message; data.closed = j.closed; closing = false; toast('Day closed'); draw(); }).catch(function (m) { toast(typeof m === 'string' ? m : 'Could not save. Try again.'); });
+      api('rooms-close', { key: key, room: r, date: d, reason: $('cw').value, closed: 1 }).then(function (j) { if (!j.ok) throw j.message; data.closed = j.closed; if (j.opened) data.opened = j.opened; closing = false; toast('Day closed'); draw(); }).catch(function (m) { toast(typeof m === 'string' ? m : 'Could not save. Try again.'); });
     };
     $('app').querySelectorAll('[data-open]').forEach(function (b) {
       b.onclick = function () { var p = b.dataset.open.split('|'); if (!confirm('Reopen ' + roomName(p[0]) + ' on ' + p[1] + '?')) return;
-        api('rooms-close', { key: key, room: p[0], date: p[1], closed: 0 }).then(function (j) { if (!j.ok) throw 0; data.closed = j.closed; toast('Day reopened'); draw(); }).catch(function () { toast('Could not save. Try again.'); }); };
+        api('rooms-close', { key: key, room: p[0], date: p[1], closed: 0 }).then(function (j) { if (!j.ok) throw 0; data.closed = j.closed; if (j.opened) data.opened = j.opened; toast('Day reopened'); draw(); }).catch(function () { toast('Could not save. Try again.'); }); };
+    });
+    $('app').querySelectorAll('[data-hol]').forEach(function (b) {
+      b.onclick = function () { var p = b.dataset.hol.split('|'), isOpen = p[2] === '1', nm = data.holidays[p[1]];
+        if (!confirm(isOpen ? 'Close ' + roomName(p[0]) + ' for ' + nm + ' again? The website stops taking requests for that day.' : 'Open ' + roomName(p[0]) + ' on ' + nm + '? The website will take tasting requests for that day.')) return;
+        api('rooms-close', { key: key, room: p[0], date: p[1], closed: isOpen ? 1 : 0 }).then(function (j) { if (!j.ok) throw 0; data.closed = j.closed; data.opened = j.opened || {}; toast(isOpen ? 'Closed for the holiday' : 'Open on ' + nm); draw(); }).catch(function () { toast('Could not save. Try again.'); }); };
     });
   }
   document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; closing = false; draw(); scrollTo(0, 0); }; });
