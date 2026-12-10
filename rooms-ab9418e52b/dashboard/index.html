@@ -330,7 +330,7 @@ h2.cap.sub{margin-top:22px}
   };
   function listTab() {
     var all = emailList(), q = lq.trim().toLowerCase();
-    var show = q ? all.filter(function (e) { return e.email.indexOf(q) >= 0 || e.name.toLowerCase().indexOf(q) >= 0; }) : all;
+    var show = q ? all.filter(function (e) { return (e.email + ' ' + e.name + ' ' + e.rooms.map(roomName).join(' ')).toLowerCase().indexOf(q) >= 0; }) : all;
     var where = room === 'all' ? 'every room' : roomName(room);
     var html = '<p class="note">Every guest who asks for a tasting at ' + esc(where) + ' gives their email, and it lands here. Download the list for Tiburón\'s emails, add a guest by hand, or take someone off if they ask.</p>';
     html += '<div class="lhead"><p><b>' + all.length + '</b>' + (all.length === 1 ? 'email' : 'emails') + ' from ' + esc(where) + '</p></div>';
@@ -342,7 +342,7 @@ h2.cap.sub{margin-top:22px}
         '<p class="hint">Only add guests who said yes to emails from Tiburón.</p>' +
         '<div class="acts" style="margin-top:0"><button class="btn go" type="submit">Add to the list</button><button class="btn" type="button" id="ax">Never mind</button></div></form>';
     } else html += '<button type="button" class="btn more" id="ab" style="margin:0 0 14px">Add an email</button>';
-    if (all.length > 8) html += '<input class="lfind" id="lf2" type="search" placeholder="Find an email or name" value="' + esc(lq) + '" aria-label="Find an email or name">';
+    if (all.length > 8) html += '<input class="lfind" id="lf2" type="search" placeholder="Find an email, name or room" value="' + esc(lq) + '" aria-label="Find an email, name or room">';
     if (!all.length) return html + '<p class="none">No emails yet. They show up here as guests ask for tastings.</p>';
     if (!show.length) return html + '<p class="none">No email matches that.</p>';
     return html + show.map(function (e) {
