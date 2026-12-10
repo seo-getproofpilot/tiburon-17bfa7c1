@@ -37,6 +37,7 @@ nav.tabs{display:flex;max-width:760px;margin:0 auto;overflow-x:auto;scrollbar-wi
 nav.tabs::-webkit-scrollbar{display:none}
 nav.tabs button{flex:1;min-width:max-content;background:none;border:0;border-bottom:2px solid transparent;color:rgba(250,246,238,.62);font:700 11px/1 var(--f);font-stretch:125%;letter-spacing:.15em;text-transform:uppercase;padding:13px 10px 14px;cursor:pointer}
 nav.tabs button.on{color:var(--bone);border-bottom-color:var(--champ)}
+nav.tabs b[hidden]{display:none}
 nav.tabs b{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-left:6px;padding:0 5px;border-radius:10px;background:var(--red);color:#fff;font-size:11px;letter-spacing:0;font-stretch:100%}
 main{max-width:760px;margin:0 auto;padding:0 14px}
 .note{margin:14px 0 4px;color:var(--ink2);font-size:14px}
@@ -117,7 +118,7 @@ h2.cap.sub{margin-top:22px}
 <main id="app" aria-live="polite"></main>
 <div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="ph"><small class="cap" id="shE"></small><h3 id="shT"></h3></div><div class="box" id="shB"></div></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="mock-rooms.js?v=5"></script>
+<script src="mock-rooms.js?v=7"></script>
 <script>
 (function () {
   var CFG = {"api":"/mock-api/","rooms":{"san-pedro":{"name":"San Pedro","color":"#c8873d","addr":"Barrier Reef Drive, next to Belize Bank, San Pedro"},"placencia":{"name":"Placencia Village","color":"#2f8f8c","addr":"Placencia Road, Placencia Village"},"caye-caulker":{"name":"Caye Caulker","color":"#3d6f9e","addr":"Corner of Avenida Hicaceno and Chapoose Street, Caye Caulker"},"san-ignacio":{"name":"San Ignacio","color":"#5d8a4c","addr":"The Shark Shack, San Ignacio Welcome Center"}}};
@@ -218,7 +219,7 @@ h2.cap.sub{margin-top:22px}
 
   function lists() {
     var v = data.requests.filter(inView), t = today(), we = weekEnd(), me = monthEnd();
-    var up = v.filter(function (q) { return q.status !== 'declined' && q.date && q.date >= t; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.received - b.received; });
+    var up = v.filter(function (q) { return q.date && q.date >= t; }).sort(function (a, b) { return a.date < b.date ? -1 : a.date > b.date ? 1 : a.received - b.received; });
     return {
       new: newOnes().sort(function (a, b) { return a.received - b.received; }),
       week: up.filter(function (q) { return q.date <= we; }),
@@ -252,6 +253,7 @@ h2.cap.sub{margin-top:22px}
     return out;
   }
   function draw() {
+    if (!data) return; // a tab tapped while the first load is still running
     chips();
     var L = lists(), n = L.new.length;
     $('nNew').hidden = !n; $('nNew').textContent = n;
@@ -303,8 +305,8 @@ h2.cap.sub{margin-top:22px}
     $('shB').innerHTML = (conf ? '<label for="st">Time (optional)</label><input id="st" placeholder="e.g. 3:00pm" value="' + esc(q.time) + '">' : '') +
       '<label for="sm">Email to ' + esc(q.email || 'the guest') + '</label><textarea id="sm"></textarea>' +
       '<p class="from">Sent from <b>Tiburón Tastings</b>. Guests can\'t reply to it.</p><p class="warn" id="sw" hidden></p>' +
-      '<div class="acts" style="margin-top:0"><button class="btn go" type="button" id="se"' + (q.email ? '' : ' disabled') + '>' + (kind === 'email' ? 'Send email' : conf ? 'Confirm and email' : 'Mark and email') + '</button></div>' +
-      (kind !== 'email' ? '<button class="btn small" type="button" id="sk" style="width:100%;margin-top:8px">' + (conf ? 'Confirm without emailing' : 'Mark without emailing') + '</button>' : '') +
+      '<div class="acts" style="margin-top:0"><button class="btn go" type="button" id="se"' + (q.email ? '' : ' disabled') + '>' + (kind === 'email' ? 'Send email' : conf ? 'Confirm and email' : 'Email and mark can\'t do it') + '</button></div>' +
+      (kind !== 'email' ? '<button class="btn small" type="button" id="sk" style="width:100%;margin-top:8px">' + (conf ? 'Confirm without emailing' : 'Mark can\'t do it, no email') + '</button>' : '') +
       '<a class="btn small" id="sp" href="#" style="width:100%;margin-top:2px">Email from my phone instead</a>' +
       '<button class="btn" type="button" id="sx" style="width:100%;margin-top:8px">Cancel</button>';
     var kindMsg = conf ? 'confirmed' : 'declined';
@@ -350,11 +352,11 @@ h2.cap.sub{margin-top:22px}
     var cf = $('cf'); if (cf) cf.onsubmit = function (e) {
       e.preventDefault(); var r = $('cr').value, d = $('cd').value;
       var has = data.requests.filter(function (q) { return q.room === r && q.date === d && q.status !== 'declined'; }).length;
-      if (!confirm('Close ' + roomName(r) + ' on ' + d + '? The website stops taking requests for that day.' + (has ? '\n\n' + has + (has === 1 ? ' request is' : ' requests are') + ' already for that day. They stay on the list; answer each one.' : ''))) return;
+      if (!confirm('Close ' + roomName(r) + ' on ' + longDay(d) + '? The website stops taking requests for that day.' + (has ? '\n\n' + has + (has === 1 ? ' request is' : ' requests are') + ' already for that day. They stay on the list; answer each one.' : ''))) return;
       api('rooms-close', { key: key, room: r, date: d, reason: $('cw').value, closed: 1 }).then(function (j) { if (!j.ok) throw j.message; data.closed = j.closed; if (j.opened) data.opened = j.opened; closing = false; toast('Day closed'); draw(); }).catch(function (m) { toast(typeof m === 'string' ? m : 'Could not save. Try again.'); });
     };
     $('app').querySelectorAll('[data-open]').forEach(function (b) {
-      b.onclick = function () { var p = b.dataset.open.split('|'); if (!confirm('Reopen ' + roomName(p[0]) + ' on ' + p[1] + '?')) return;
+      b.onclick = function () { var p = b.dataset.open.split('|'); if (!confirm('Reopen ' + roomName(p[0]) + ' on ' + longDay(p[1]) + '?')) return;
         api('rooms-close', { key: key, room: p[0], date: p[1], closed: 0 }).then(function (j) { if (!j.ok) throw 0; data.closed = j.closed; if (j.opened) data.opened = j.opened; toast('Day reopened'); draw(); }).catch(function () { toast('Could not save. Try again.'); }); };
     });
     $('app').querySelectorAll('[data-hol]').forEach(function (b) {
