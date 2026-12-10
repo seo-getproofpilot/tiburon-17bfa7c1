@@ -25,7 +25,7 @@ header{position:sticky;top:0;z-index:5;color:var(--bone);background:linear-gradi
 .mk{width:26px;height:32px;flex:none;background:var(--champ);-webkit-mask:url(https://seo-getproofpilot.github.io/tiburon-17bfa7c1/assets/img/mark.svg) center/contain no-repeat;mask:url(https://seo-getproofpilot.github.io/tiburon-17bfa7c1/assets/img/mark.svg) center/contain no-repeat}
 .hd small{display:block;font-size:10.5px;color:var(--champ);margin-bottom:3px}
 .hd h1{margin:0;font-size:21px;line-height:1.05;font-weight:800;font-stretch:118%;text-transform:uppercase}
-.hd button{margin-left:auto;background:none;border:0;color:rgba(250,246,238,.7);font:600 13px/1 var(--f);text-decoration:underline;text-underline-offset:3px;padding:10px 0;cursor:pointer}
+.hd button{margin-left:auto;flex:none;white-space:nowrap;background:none;border:0;color:rgba(250,246,238,.7);font:600 13px/1 var(--f);text-decoration:underline;text-underline-offset:3px;padding:10px 0;cursor:pointer}
 .flt{display:flex;gap:6px;overflow-x:auto;max-width:760px;margin:0 auto;padding:0 0 12px;scrollbar-width:none}
 .flt[hidden],.tabs[hidden]{display:none}
 .flt::-webkit-scrollbar{display:none}
@@ -190,7 +190,7 @@ h2.cap.sub{margin-top:22px}
   var monthEnd = function () { var d = new Date(today() + 'T12:00:00Z'); return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0, 12)).toISOString().slice(0, 10); };
   var dayText = function (q) { if (!q.date) return q.dateText || 'Date not given'; var s = new Date(q.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }); return q.date === today() ? 'Today, ' + s : q.date === addDays(today(), 1) ? 'Tomorrow, ' + s : s; };
   var gs = function (n) { return n + (n === 1 ? ' guest' : ' guests'); };
-  var ago = function (ts) { var m = Math.round((data.now - ts) / 60); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + ' days ago'; };
+  var ago = function (ts) { var m = Math.round((data.now - ts) / 60); return m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : (Math.round(m / 1440) === 1 ? '1 day ago' : Math.round(m / 1440) + ' days ago'); };
   var longDay = function (d) { return new Date(d + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }); };
   var DN = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   /* "Monday to Saturday, 9am to 8pm; Sunday, 10am to 5pm" from the room's hours */
