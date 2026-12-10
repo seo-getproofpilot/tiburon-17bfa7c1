@@ -24,7 +24,7 @@
   window.fetch=function(u,o){o=o||{};u=String(u);var b=o.body?JSON.parse(o.body):{};
     if(u.indexOf('/mock-api/rooms-login')===0) return J({ok:true,key:'k'});
     if(u.indexOf('/mock-api/rooms-data')===0) return J({ok:true,today:ymd(0),now:Math.floor(Date.now()/1000),requests:DB,closed:CL,holidays:HOL,opened:OP,hours:HRS});
-    if(u.indexOf('/mock-api/rooms-status')===0){var x=DB.filter(function(y){return y.id===b.id})[0];x.status=b.status;x.by=b.status==='new'?'':'just now';if(b.time!==undefined)x.time=b.time;return J({ok:true,request:x});}
+    if(u.indexOf('/mock-api/rooms-status')===0){var x=DB.filter(function(y){return y.id===b.id})[0];if(b.status!=='keep'){x.status=b.status;x.by=b.status==='new'?'':'just now';}if(b.time!==undefined)x.time=b.time;var m=null;if(b.send){m={ok:true,error:''};x.mailed='just now';}return new Promise(function(res){setTimeout(function(){res(new Response(JSON.stringify({ok:true,request:x,mail:m})))},b.send?700:0)});}
     if(u.indexOf('/mock-api/rooms-close')===0){CL[b.room]=CL[b.room]||{};OP[b.room]=OP[b.room]||{};if(HOL[b.date]){if(b.closed)delete OP[b.room][b.date];else{OP[b.room][b.date]=1;delete CL[b.room][b.date];}}else if(b.closed)CL[b.room][b.date]=b.reason||'';else delete CL[b.room][b.date];return J({ok:true,closed:CL,opened:OP});}
     return real(u,o);};
   setTimeout(function(){DB.push(mk('san-pedro','San Pedro',2,2,'Olivia Brown','olivia@example.com','new',0));},45000);

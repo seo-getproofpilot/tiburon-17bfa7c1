@@ -66,6 +66,8 @@ h2::after{content:"";flex:1;height:1px;background:var(--line)}
 .closed button{background:none;border:0;font:700 13px var(--f);text-decoration:underline;cursor:pointer;color:var(--ink)}
 .closed.hol{background:transparent}
 .closed small{color:var(--ink2);font-size:13px}
+.from{margin:-4px 0 12px;font-size:13px;color:var(--ink2)}
+.warn[hidden]{display:none}
 .warn{margin:10px 0 0;padding:9px 11px;background:var(--red-bg);color:var(--red);font-size:13.5px;font-weight:600}
 .hrs{margin:0 0 14px;padding:12px 14px;background:var(--bone);box-shadow:inset 0 0 0 1px var(--line);font-size:14.5px}
 .hrs p{margin:0 0 4px}.hrs p:last-child{margin:0}
@@ -99,7 +101,7 @@ h2.cap.sub{margin-top:22px}
 </style>
 </head>
 <body>
-<div style="background:#e8d3a6;color:#14191b;font:600 13px/1.35 -apple-system,sans-serif;padding:8px 14px;text-align:center">Preview with sample requests. Any password works. Nothing is saved or emailed.</div>
+<div style="background:#e8d3a6;color:#14191b;font:600 13px/1.35 -apple-system,sans-serif;padding:8px 14px;text-align:center">Preview with sample requests. Any password works. Nothing is saved, and no email is really sent.</div>
 <header>
   <div class="hd"><span class="mk" aria-hidden="true"></span><div><small class="cap">Tiburón tastings</small><h1 id="ttl">Tasting rooms</h1></div><button type="button" id="out" hidden>Sign out</button></div>
   <div class="flt" id="flt" role="group" aria-label="Show requests for" hidden></div>
@@ -115,7 +117,7 @@ h2.cap.sub{margin-top:22px}
 <main id="app" aria-live="polite"></main>
 <div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="ph"><small class="cap" id="shE"></small><h3 id="shT"></h3></div><div class="box" id="shB"></div></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="mock-rooms.js?v=3"></script>
+<script src="mock-rooms.js?v=5"></script>
 <script>
 (function () {
   var CFG = {"api":"/mock-api/","rooms":{"san-pedro":{"name":"San Pedro","color":"#c8873d","addr":"Barrier Reef Drive, next to Belize Bank, San Pedro"},"placencia":{"name":"Placencia Village","color":"#2f8f8c","addr":"Placencia Road, Placencia Village"},"caye-caulker":{"name":"Caye Caulker","color":"#3d6f9e","addr":"Corner of Avenida Hicaceno and Chapoose Street, Caye Caulker"},"san-ignacio":{"name":"San Ignacio","color":"#5d8a4c","addr":"The Shark Shack, San Ignacio Welcome Center"}}};
@@ -240,6 +242,7 @@ h2.cap.sub{margin-top:22px}
       '<p class="who">' + esc(q.name || 'No name given') + '</p><p class="meta">' + gs(q.guests) + ' · $' + q.guests * 30 + ' BZD at the room</p>' +
       '<p class="meta">' + (q.email ? '<a href="mailto:' + esc(q.email) + '">' + esc(q.email) + '</a>' : 'No email given') + (q.phone ? ' · <a href="tel:' + esc(q.phone.replace(/[^0-9+]/g, '')) + '">' + esc(q.phone) + '</a>' : '') + '</p>' +
       '<p class="meta">Requested ' + ago(q.received) + (q.by ? ' · ' + label + ' ' + esc(q.by) : '') + '</p>' +
+      (q.mailed ? '<p class="meta">Emailed ' + esc(q.mailed) + '</p>' : '') +
       (q.status !== 'declined' && q.date && q.date >= today() && closedWhy(q.room, q.date) ? '<p class="warn">Heads up: ' + esc(closedWhy(q.room, q.date)) + '.</p>' : '') +
       (q.date && q.date < today() ? '' : '<div class="acts">' + acts + '</div>') + '</article>';
   }
@@ -289,44 +292,57 @@ h2.cap.sub{margin-top:22px}
   var first = function (q) { var w = String(q.name || '').trim().split(/\s+/); return !w[0] ? 'guest' : /^(the|mr|mrs|ms|miss|dr)\.?$/i.test(w[0]) || w.length < 2 ? q.name : w[0]; };
   function message(q, kind, time) {
     var r = R[q.room] || { name: q.roomName, addr: '' }, when = (q.date ? new Date(q.date + 'T12:00:00Z').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', timeZone: 'UTC' }) : q.dateText) + (time ? ' at ' + time : '');
-    if (kind === 'confirmed') return 'Hi ' + first(q) + ',\n\nYour Tiburón rum tasting is confirmed: ' + r.name + ', ' + when + ', for ' + gs(q.guests) + '.\n\n' + (r.addr ? 'We\'re at ' + r.addr + '. ' : '') + 'The tasting is $30 BZD per guest, paid at the room.\n\nSee you soon!\nTiburón ' + r.name;
-    return 'Hi ' + first(q) + ',\n\nThank you for asking about a Tiburón rum tasting. Sorry, we can\'t fit you in at ' + r.name + ' on ' + when + '.\n\nCould another day work? Reply to this email, or send a new request at https://www.tiburonrum.com/tasting-rooms/#book\n\nTiburón ' + r.name;
+    if (kind === 'confirmed') return 'Hi ' + first(q) + ',\n\nYour Tiburón rum tasting is confirmed: ' + r.name + ', ' + when + ', for ' + gs(q.guests) + '.\n\n' + (r.addr ? 'We\'re at ' + r.addr + '. ' : '') + 'The tasting is $30 BZD per guest, paid at the room.\n\nNeed a different day? Send a new request at https://www.tiburonrum.com/tasting-rooms/#book\n\nSee you soon!\nTiburón ' + r.name;
+    return 'Hi ' + first(q) + ',\n\nThank you for asking about a Tiburón rum tasting. Sorry, we can\'t fit you in at ' + r.name + ' on ' + when + '.\n\nCould another day work? Send a new request at https://www.tiburonrum.com/tasting-rooms/#book and we\'ll do our best.\n\nTiburón ' + r.name;
   }
   function sheet(q, kind) {
     var conf = kind === 'confirmed' || (kind === 'email' && q.status === 'confirmed');
+    var subj = conf ? 'Your Tiburón tasting is confirmed' : 'About your Tiburón tasting request';
     $('shE').textContent = q.roomName + ' · ' + gs(q.guests);
     $('shT').textContent = kind === 'email' ? 'Email ' + first(q) : conf ? 'Confirm ' + first(q) + '\'s tasting' : 'Tell ' + first(q) + ' you can\'t';
     $('shB').innerHTML = (conf ? '<label for="st">Time (optional)</label><input id="st" placeholder="e.g. 3:00pm" value="' + esc(q.time) + '">' : '') +
-      '<label for="sm">Message to ' + esc(q.email || 'the guest') + '</label><textarea id="sm"></textarea>' +
-      '<div class="acts" style="margin-top:0"><a class="btn go" id="se" href="#">' + (kind === 'email' ? 'Open email' : conf ? 'Confirm and email' : 'Mark and email') + '</a><button class="btn" type="button" id="sc">Copy</button></div>' +
+      '<label for="sm">Email to ' + esc(q.email || 'the guest') + '</label><textarea id="sm"></textarea>' +
+      '<p class="from">Sent from <b>Tiburón Tastings</b>. Guests can\'t reply to it.</p><p class="warn" id="sw" hidden></p>' +
+      '<div class="acts" style="margin-top:0"><button class="btn go" type="button" id="se"' + (q.email ? '' : ' disabled') + '>' + (kind === 'email' ? 'Send email' : conf ? 'Confirm and email' : 'Mark and email') + '</button></div>' +
       (kind !== 'email' ? '<button class="btn small" type="button" id="sk" style="width:100%;margin-top:8px">' + (conf ? 'Confirm without emailing' : 'Mark without emailing') + '</button>' : '') +
+      '<a class="btn small" id="sp" href="#" style="width:100%;margin-top:2px">Email from my phone instead</a>' +
       '<button class="btn" type="button" id="sx" style="width:100%;margin-top:8px">Cancel</button>';
     var kindMsg = conf ? 'confirmed' : 'declined';
+    var link = function () { $('sp').href = 'mailto:' + (q.email || '') + '?subject=' + encodeURIComponent(subj) + '&body=' + encodeURIComponent($('sm').value); };
     var refresh = function () { var t = $('st') ? $('st').value.trim() : ''; $('sm').value = message(q, kindMsg, t); link(); };
-    var link = function () { $('se').href = 'mailto:' + (q.email || '') + '?subject=' + encodeURIComponent((conf ? 'Your Tiburón tasting is confirmed' : 'About your Tiburón tasting request')) + '&body=' + encodeURIComponent($('sm').value); };
     refresh(); if ($('st')) $('st').oninput = refresh; $('sm').oninput = link;
-    var save = function () { var body = { key: key, id: q.id, status: kindMsg }; if ($('st')) body.time = $('st').value.trim(); return kind === 'email' ? Promise.resolve() : setStatus(q.id, body); };
-    $('se').onclick = function () { save(); setTimeout(function () { $('sheet').hidden = true; }, 300); };
-    $('sc').onclick = function () { var t = $('sm'); t.select(); (navigator.clipboard ? navigator.clipboard.writeText(t.value) : Promise.reject()).catch(function () { document.execCommand('copy'); }).then(function () { toast('Message copied'); save(); }); };
-    if ($('sk')) $('sk').onclick = function () { save().then(function () { $('sheet').hidden = true; }); };
+    var body = function (send) { var b = { key: key, id: q.id, status: kind === 'email' ? 'keep' : kindMsg }; if ($('st')) b.time = $('st').value.trim(); if (send) { b.send = 1; b.subject = subj; b.message = $('sm').value; } return b; };
+    var done = { confirmed: 'Confirmed', declined: 'Marked can\'t do it', keep: 'Saved' };
+    $('se').onclick = function () {
+      var b = $('se'); b.disabled = true; b.textContent = 'Sending…';
+      setStatus(q.id, body(true)).then(function (j) {
+        if (!j) { b.disabled = false; b.textContent = 'Try again'; return; }
+        if (j.mail && j.mail.ok) { $('sheet').hidden = true; toast(kind === 'email' ? 'Email sent' : done[kindMsg] + ' and emailed'); return; }
+        q = j.request; b.textContent = 'Try sending again'; b.disabled = false;
+        $('sw').hidden = false; $('sw').textContent = (kind === 'email' ? '' : 'Saved as ' + done[kindMsg].toLowerCase() + ', but ') + 'the email didn\'t send. Try again, or tap Email from my phone instead.';
+      });
+    };
+    $('sp').onclick = function () { if (kind !== 'email') setStatus(q.id, body(false)); setTimeout(function () { $('sheet').hidden = true; }, 300); };
+    if ($('sk')) $('sk').onclick = function () { setStatus(q.id, body(false)).then(function (j) { if (j) { $('sheet').hidden = true; toast(done[kindMsg]); } }); };
     $('sx').onclick = function () { $('sheet').hidden = true; };
     $('sheet').hidden = false;
   }
+  /* saves a status (and sends the email when asked); resolves to the server's answer, or null when it failed */
   function setStatus(id, body) {
     return api('rooms-status', body).then(function (j) {
       if (!j.ok) throw 0;
       data.requests = data.requests.map(function (q) { return q.id === id ? j.request : q; });
       known = newOnes().map(function (q) { return q.id; });
-      toast(body.status === 'confirmed' ? 'Confirmed' : body.status === 'declined' ? 'Marked can\'t do it' : 'Moved back to new');
       draw();
-    }).catch(function () { toast('Could not save. Try again.'); });
+      return j;
+    }).catch(function () { toast('Could not save. Try again.'); return null; });
   }
   function wire() {
     $('app').querySelectorAll('[data-do]').forEach(function (b) {
       b.onclick = function () {
         var id = +b.closest('[data-id]').dataset.id, q = data.requests.filter(function (x) { return x.id === id; })[0], d = b.dataset.do;
         if (d === 'confirm') sheet(q, 'confirmed'); else if (d === 'decline') sheet(q, 'declined'); else if (d === 'email') sheet(q, 'email');
-        else if (d === 'undo' && confirm('Move this request back to New?')) setStatus(id, { key: key, id: id, status: 'new' });
+        else if (d === 'undo' && confirm('Move this request back to New?')) setStatus(id, { key: key, id: id, status: 'new' }).then(function (j) { if (j) toast('Moved back to new'); });
       };
     });
     var cb = $('cb'); if (cb) cb.onclick = function () { closing = true; draw(); };
