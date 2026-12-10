@@ -27,6 +27,7 @@ header{position:sticky;top:0;z-index:5;color:var(--bone);background:linear-gradi
 .hd h1{margin:0;font-size:21px;line-height:1.05;font-weight:800;font-stretch:118%;text-transform:uppercase}
 .hd button{margin-left:auto;background:none;border:0;color:rgba(250,246,238,.7);font:600 13px/1 var(--f);text-decoration:underline;text-underline-offset:3px;padding:10px 0;cursor:pointer}
 .flt{display:flex;gap:6px;overflow-x:auto;max-width:760px;margin:0 auto;padding:0 0 12px;scrollbar-width:none}
+.flt[hidden],.tabs[hidden]{display:none}
 .flt::-webkit-scrollbar{display:none}
 .flt button{flex:none;display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 13px;border:0;background:rgba(250,246,238,.1);box-shadow:inset 0 0 0 1px rgba(250,246,238,.22);font:600 13.5px var(--f);color:var(--bone);cursor:pointer;white-space:nowrap}
 .flt button i{width:8px;height:8px;border-radius:50%;background:var(--c)}
@@ -255,7 +256,7 @@ h2.cap.sub{margin-top:22px}
     $('ttl').textContent = roomName(room);
     document.querySelectorAll('#tabs button').forEach(function (b) { b.classList.toggle('on', b.dataset.tab === tab); });
     var html = '', empty = function (t) { return '<p class="none">' + t + '</p>'; };
-    if (tab === 'new') html = '<p class="note">Requests from the website that nobody has answered yet. Confirm or say you can\'t, then email the guest.</p>' + (n ? L.new.map(card).join('') : empty('No new requests. New ones show up here.'));
+    if (tab === 'new') html = '<p class="note">Requests from the website that nobody has answered yet. Confirm or say you can\'t, then email the guest.</p>' + (n ? L.new.map(function (q) { return card(q); }).join('') : empty('No new requests. New ones show up here.'));
     if (tab === 'week') html = '<p class="note">Everything booked from today through Sunday.</p>' + (L.week.length ? grouped(L.week) : empty('Nothing booked for the rest of this week.'));
     if (tab === 'month') html = '<p class="note">Everything booked from today to the end of the month.</p>' + (L.month.length ? grouped(L.month) : empty('Nothing booked for the rest of this month.'));
     if (tab === 'later') html = '<p class="note">Requests for next month and beyond.</p>' + (L.later.length ? grouped(L.later) : empty('Nothing booked past this month yet.'));
