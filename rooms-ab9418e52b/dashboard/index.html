@@ -97,6 +97,18 @@ h2.cap.sub{margin-top:22px}
 .panel .box{padding:0;box-shadow:none;background:none;margin:0}
 .toast{position:fixed;left:50%;top:calc(14px + env(safe-area-inset-top));transform:translateX(-50%);background:var(--champ);color:var(--abyss);padding:11px 18px;font:700 11px/1 var(--f);font-stretch:125%;letter-spacing:.14em;text-transform:uppercase;z-index:30;white-space:nowrap;box-shadow:0 10px 24px -10px rgba(4,18,26,.6)}
 .toast[hidden]{display:none}
+.lhead{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:16px 0 10px}
+.lhead p{margin:0;font-size:15px;color:var(--ink2)}.lhead b{font-size:26px;font-weight:800;font-stretch:112%;color:var(--ink);margin-right:6px}
+.lacts{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.lfind{width:100%;min-height:48px;border:0;box-shadow:inset 0 0 0 1px var(--line);background:#fff;padding:10px 12px;font:400 16px var(--f);color:var(--ink);border-radius:0;margin:0 0 10px;-webkit-appearance:none}
+.em{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--bone);box-shadow:inset 0 0 0 1px var(--line);margin-bottom:6px}
+.em div{flex:1;min-width:0}
+.em a{display:block;font-weight:700;color:var(--ink);text-decoration:none;overflow-wrap:anywhere}
+.em span{display:block;font-size:14px;color:var(--ink)}
+.em small{display:block;font-size:13px;color:var(--ink2);margin-top:2px}
+.em i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c);margin-right:6px}
+.em button{flex:none;background:none;border:0;font:700 13px var(--f);text-decoration:underline;cursor:pointer;color:var(--ink2)}
+.hint{margin:-4px 0 12px;font-size:13px;color:var(--ink2)}
 :focus-visible{outline:2px solid var(--champ-ink);outline-offset:2px}
 </style>
 </head>
@@ -112,12 +124,13 @@ h2.cap.sub{margin-top:22px}
     <button type="button" data-tab="later">Later</button>
     <button type="button" data-tab="past">Past</button>
     <button type="button" data-tab="closed">Closed days</button>
+    <button type="button" data-tab="list">Email list</button>
   </nav>
 </header>
 <main id="app" aria-live="polite"></main>
 <div class="sheet" id="sheet" hidden><div class="panel" role="dialog" aria-modal="true" aria-labelledby="shT"><div class="ph"><small class="cap" id="shE"></small><h3 id="shT"></h3></div><div class="box" id="shB"></div></div></div>
 <div class="toast" id="toast" hidden></div>
-<script src="mock-rooms.js?v=5"></script>
+<script src="mock-rooms.js?v=6"></script>
 <script>
 (function () {
   var CFG = {"api":"/mock-api/","rooms":{"san-pedro":{"name":"San Pedro","color":"#c8873d","addr":"Barrier Reef Drive, next to Belize Bank, San Pedro"},"placencia":{"name":"Placencia Village","color":"#2f8f8c","addr":"Placencia Road, Placencia Village"},"caye-caulker":{"name":"Caye Caulker","color":"#3d6f9e","addr":"Corner of Avenida Hicaceno and Chapoose Street, Caye Caulker"},"san-ignacio":{"name":"San Ignacio","color":"#5d8a4c","addr":"The Shark Shack, San Ignacio Welcome Center"}}};
@@ -130,7 +143,7 @@ h2.cap.sub{margin-top:22px}
   };
   function toast(t) { var el = $('toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(function () { el.hidden = true; }, 2400); }
 
-  var key = ls.get('tbrKey'), room = ls.get('tbrRoom'), tab = 'new', data = null, known = null, seq = 0, closing = false;
+  var key = ls.get('tbrKey'), room = ls.get('tbrRoom'), tab = 'new', data = null, known = null, seq = 0, closing = false, adding = false, lq = '';
   var R = CFG.rooms, roomName = function (s) { return s === 'all' ? 'All rooms' : (R[s] ? R[s].name : s); };
   var inView = function (q) { return room === 'all' || q.room === room; };
 
@@ -183,7 +196,8 @@ h2.cap.sub{margin-top:22px}
       var ids = newOnes().map(function (q) { return q.id; });
       if (known && ids.some(function (id) { return known.indexOf(id) < 0; })) { ring(); toast('New tasting request'); }
       known = ids;
-      if (!closing) draw();
+      var typing = document.activeElement && document.activeElement.closest && document.activeElement.closest('#app input, #app textarea');
+      if (!closing && !adding && !typing) draw();
     }).catch(function () { if (my === seq && !data) $('app').innerHTML = '<p class="err">Could not load requests. Check the internet; this page keeps trying.</p>'; });
   }
   var today = function () { return data.today; };
@@ -265,6 +279,7 @@ h2.cap.sub{margin-top:22px}
     if (tab === 'later') html = '<p class="note">Requests for next month and beyond.</p>' + (L.later.length ? grouped(L.later) : empty('Nothing booked past this month yet.'));
     if (tab === 'past') html = '<p class="note">Every tasting date that has passed, newest first.</p>' + (L.past.length ? grouped(L.past) : empty('No past tastings yet.'));
     if (tab === 'closed') html = closedTab();
+    if (tab === 'list') html = listTab();
     html += '<p class="upd">Updated ' + new Date().toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) + ' · checks for new requests every minute</p>';
     $('app').innerHTML = html;
     wire();
@@ -288,6 +303,63 @@ h2.cap.sub{margin-top:22px}
       return '<div class="closed hol"><span><b>' + esc(nm) + '</b><br><small>' + esc(longDay(d)) + (open.length ? '<br>Open anyway' : '') + '</small></span><button type="button" data-hol="' + room + '|' + d + '|' + (open.length ? 1 : 0) + '">' + (open.length ? 'Close again' : 'Open anyway') + '</button></div>';
     }).join('');
     return html;
+  }
+  /* ---------- the email list: every guest email for a room (or all rooms), plus ones staff added ---------- */
+  var okEmail = function (e) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(e || '').trim()); };
+  var shortDay = function (ts) { return new Date(ts * 1000).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'America/Belize' }); };
+  var isoDay = function (ts) { return new Date(ts * 1000).toLocaleDateString('en-CA', { timeZone: 'America/Belize' }); };
+  function emailList() {
+    var L = data.list || { added: [], off: [] }, off = {}, by = {};
+    L.off.forEach(function (e) { off[String(e).toLowerCase()] = 1; });
+    var put = function (email, name, s, ts, staff) {
+      var k = String(email).trim().toLowerCase();
+      if (!okEmail(k) || off[k] || !(room === 'all' || s === room)) return;
+      var e = by[k] || (by[k] = { email: k, name: '', rooms: [], first: ts, last: ts, booked: 0, staff: false });
+      if (name && !e.name) e.name = name;
+      if (s && e.rooms.indexOf(s) < 0) e.rooms.push(s);
+      e.first = Math.min(e.first, ts); e.last = Math.max(e.last, ts);
+      if (staff) e.staff = true; else e.booked++;
+    };
+    data.requests.forEach(function (q) { put(q.email, q.name, q.room, q.received, false); });
+    (L.added || []).forEach(function (a) { put(a.email, a.name, a.room, a.added, true); });
+    return Object.keys(by).map(function (k) { return by[k]; }).sort(function (a, b) { return b.last - a.last; });
+  }
+  var how = function (e) {
+    var b = e.booked ? (e.booked === 1 ? 'Booked a tasting' : 'Booked ' + e.booked + ' tastings') + ', last ' + shortDay(e.last) : '';
+    return b && e.staff ? b + '. Also added by staff' : b || 'Added by staff on ' + shortDay(e.first);
+  };
+  function listTab() {
+    var all = emailList(), q = lq.trim().toLowerCase();
+    var show = q ? all.filter(function (e) { return e.email.indexOf(q) >= 0 || e.name.toLowerCase().indexOf(q) >= 0; }) : all;
+    var where = room === 'all' ? 'every room' : roomName(room);
+    var html = '<p class="note">Every guest who asks for a tasting at ' + esc(where) + ' gives their email, and it lands here. Download the list for Tiburón\'s emails, add a guest by hand, or take someone off if they ask.</p>';
+    html += '<div class="lhead"><p><b>' + all.length + '</b>' + (all.length === 1 ? 'email' : 'emails') + ' from ' + esc(where) + '</p></div>';
+    html += '<div class="lacts"><button class="btn go" type="button" id="ldl"' + (all.length ? '' : ' disabled') + '>Download list</button><button class="btn" type="button" id="lcp"' + (all.length ? '' : ' disabled') + '>Copy emails</button></div>';
+    if (adding) {
+      html += '<form class="box" id="af" style="margin:0 0 14px"><label for="ae">Guest\'s email</label><input id="ae" type="email" autocomplete="off" autocapitalize="none" required>' +
+        '<label for="an">Name (optional)</label><input id="an" autocomplete="off">' +
+        '<label for="ar">Room they visited</label><select id="ar">' + Object.keys(R).map(function (s) { return '<option value="' + s + '"' + (s === room ? ' selected' : '') + '>' + esc(R[s].name) + '</option>'; }).join('') + '</select>' +
+        '<p class="hint">Only add guests who said yes to emails from Tiburón.</p>' +
+        '<div class="acts" style="margin-top:0"><button class="btn go" type="submit">Add to the list</button><button class="btn" type="button" id="ax">Never mind</button></div></form>';
+    } else html += '<button type="button" class="btn more" id="ab" style="margin:0 0 14px">Add an email</button>';
+    if (all.length > 8) html += '<input class="lfind" id="lf2" type="search" placeholder="Find an email or name" value="' + esc(lq) + '" aria-label="Find an email or name">';
+    if (!all.length) return html + '<p class="none">No emails yet. They show up here as guests ask for tastings.</p>';
+    if (!show.length) return html + '<p class="none">No email matches that.</p>';
+    return html + show.map(function (e) {
+      var dots = room === 'all' ? e.rooms.map(function (s) { return '<i style="--c:' + esc(R[s] ? R[s].color : '#76582a') + '"></i>' + esc(roomName(s)); }).join(', ') : '';
+      return '<div class="em"><div><a href="mailto:' + esc(e.email) + '">' + esc(e.email) + '</a>' + (e.name ? '<span>' + esc(e.name) + '</span>' : '') + (dots ? '<small>' + dots + '</small>' : '') + '<small>' + esc(how(e)) + '</small></div><button type="button" data-rm="' + esc(e.email) + '">Remove</button></div>';
+    }).join('');
+  }
+  function csv(list) {
+    var cell = function (v) { v = String(v == null ? '' : v); if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; return /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+    var rows = [['Email', 'Name', 'Room', 'Tastings booked', 'Last booking', 'First on the list', 'Added by staff']];
+    list.forEach(function (e) { rows.push([e.email, e.name, e.rooms.map(roomName).join('; '), e.booked, e.booked ? isoDay(e.last) : '', isoDay(e.first), e.staff ? 'Yes' : 'No']); });
+    return '\ufeff' + rows.map(function (r) { return r.map(cell).join(','); }).join('\r\n') + '\r\n';
+  }
+  function saveList(body, msg) {
+    body.key = key;
+    return api('rooms-list', body).then(function (j) { if (!j.ok) throw j.message; data.list = j.list; toast(msg); return true; })
+      .catch(function (m) { toast(typeof m === 'string' ? m : 'Could not save. Try again.'); return false; });
   }
   var first = function (q) { var w = String(q.name || '').trim().split(/\s+/); return !w[0] ? 'guest' : /^(the|mr|mrs|ms|miss|dr)\.?$/i.test(w[0]) || w.length < 2 ? q.name : w[0]; };
   function message(q, kind, time) {
@@ -353,6 +425,31 @@ h2.cap.sub{margin-top:22px}
       if (!confirm('Close ' + roomName(r) + ' on ' + d + '? The website stops taking requests for that day.' + (has ? '\n\n' + has + (has === 1 ? ' request is' : ' requests are') + ' already for that day. They stay on the list; answer each one.' : ''))) return;
       api('rooms-close', { key: key, room: r, date: d, reason: $('cw').value, closed: 1 }).then(function (j) { if (!j.ok) throw j.message; data.closed = j.closed; if (j.opened) data.opened = j.opened; closing = false; toast('Day closed'); draw(); }).catch(function (m) { toast(typeof m === 'string' ? m : 'Could not save. Try again.'); });
     };
+    var ab = $('ab'); if (ab) ab.onclick = function () { adding = true; draw(); $('ae').focus(); };
+    var ax = $('ax'); if (ax) ax.onclick = function () { adding = false; draw(); };
+    var af = $('af'); if (af) af.onsubmit = function (e) {
+      e.preventDefault(); var b = af.querySelector('.btn.go'), em = $('ae').value.trim();
+      if (!okEmail(em)) { toast('Check the email'); return; }
+      b.disabled = true;
+      saveList({ do: 'add', email: em, name: $('an').value.trim(), room: $('ar').value }, 'Added to the list').then(function (ok) { b.disabled = false; if (ok) { adding = false; draw(); } });
+    };
+    var lf2 = $('lf2'); if (lf2) lf2.oninput = function () { lq = lf2.value; var pos = lf2.selectionStart; draw(); var n = $('lf2'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (er) {} } };
+    var ldl = $('ldl'); if (ldl) ldl.onclick = function () {
+      var blob = new Blob([csv(emailList())], { type: 'text/csv;charset=utf-8' }), a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = 'tiburon-emails-' + (room === 'all' ? 'all-rooms' : room) + '-' + today() + '.csv';
+      document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    };
+    var lcp = $('lcp'); if (lcp) lcp.onclick = function () {
+      var t = emailList().map(function (e) { return e.email; }).join('\n'), n = t.split('\n').length;
+      var ok = function () { toast(n + (n === 1 ? ' email copied' : ' emails copied')); };
+      if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(t).then(ok, fall); else fall();
+      function fall() { var x = document.createElement('textarea'); x.value = t; x.style.position = 'fixed'; x.style.opacity = '0'; document.body.appendChild(x); x.select(); try { document.execCommand('copy'); ok(); } catch (er) { toast('Could not copy'); } x.remove(); }
+    };
+    $('app').querySelectorAll('[data-rm]').forEach(function (b) {
+      b.onclick = function () { var em = b.dataset.rm;
+        if (!confirm('Take ' + em + ' off the email list? It comes off every room\'s list, even if they book again.')) return;
+        saveList({ do: 'remove', email: em }, 'Taken off the list').then(function (ok) { if (ok) draw(); }); };
+    });
     $('app').querySelectorAll('[data-open]').forEach(function (b) {
       b.onclick = function () { var p = b.dataset.open.split('|'); if (!confirm('Reopen ' + roomName(p[0]) + ' on ' + p[1] + '?')) return;
         api('rooms-close', { key: key, room: p[0], date: p[1], closed: 0 }).then(function (j) { if (!j.ok) throw 0; data.closed = j.closed; if (j.opened) data.opened = j.opened; toast('Day reopened'); draw(); }).catch(function () { toast('Could not save. Try again.'); }); };
@@ -363,7 +460,7 @@ h2.cap.sub{margin-top:22px}
         api('rooms-close', { key: key, room: p[0], date: p[1], closed: isOpen ? 1 : 0 }).then(function (j) { if (!j.ok) throw 0; data.closed = j.closed; data.opened = j.opened || {}; toast(isOpen ? 'Closed for the holiday' : 'Open on ' + nm); draw(); }).catch(function () { toast('Could not save. Try again.'); }); };
     });
   }
-  document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; closing = false; draw(); scrollTo(0, 0); }; });
+  document.querySelectorAll('#tabs button').forEach(function (b) { b.onclick = function () { tab = b.dataset.tab; closing = false; adding = false; draw(); scrollTo(0, 0); }; });
   $('sheet').addEventListener('click', function (e) { if (e.target === $('sheet')) $('sheet').hidden = true; });
 
   if (!key) login(); else if (!room) pick(); else start();
