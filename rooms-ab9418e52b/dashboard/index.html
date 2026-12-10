@@ -239,7 +239,7 @@ h2.cap.sub{margin-top:22px}
     var acts = q.status === 'new' ? '<button class="btn go" data-do="confirm">Confirm</button><button class="btn" data-do="decline">Can\'t do it</button>'
       : '<button class="btn go" data-do="email">Email ' + esc(first(q)) + '</button><button class="btn small" data-do="undo">Undo</button>';
     return '<article class="card ' + q.status + '" style="--c:' + esc(c) + '" data-id="' + q.id + '">' + (room === 'all' ? '<span class="rm cap" style="--c:' + esc(c) + '">' + esc(q.roomName) + '</span>' : '') +
-      '<div class="top"><div class="when"><small>' + (q.date && q.date < today() ? 'Was ' : '') + 'Tasting</small>' + (inDay ? (q.time ? esc(q.time) : 'Time not set yet') : esc(dayText(q)) + (q.time ? ', ' + esc(q.time) : '')) + '</div><span class="chip cap ' + q.status + '">' + label + '</span></div>' +
+      '<div class="top"><div class="when"><small>' + (q.date && q.date < today() ? 'Was ' : '') + 'Tasting</small>' + (inDay ? (q.status === 'declined' ? 'Not booked' : q.time ? esc(q.time) : 'Time not set yet') : esc(dayText(q)) + (q.time ? ', ' + esc(q.time) : '')) + '</div><span class="chip cap ' + q.status + '">' + label + '</span></div>' +
       '<p class="who">' + esc(q.name || 'No name given') + '</p><p class="meta">' + gs(q.guests) + ' · $' + q.guests * 30 + ' BZD at the room</p>' +
       '<p class="meta">' + (q.email ? '<a href="mailto:' + esc(q.email) + '">' + esc(q.email) + '</a>' : 'No email given') + (q.phone ? ' · <a href="tel:' + esc(q.phone.replace(/[^0-9+]/g, '')) + '">' + esc(q.phone) + '</a>' : '') + '</p>' +
       '<p class="meta">Requested ' + ago(q.received) + (q.by ? ' · ' + label + ' ' + esc(q.by) : '') + '</p>' +
